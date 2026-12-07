@@ -15,7 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.material.icons.outlined.Database
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Dns
@@ -68,7 +68,7 @@ fun SettingsScreen(
         }
 
         ActionCard("SERVER URL", "Set the HTTPS FastAPI service address", Icons.Outlined.Dns, "CONFIGURE", onOpenServerSettings)
-        ActionCard("DATABASE CONNECTIONS", "SQLite, Firebase, MongoDB and PostgreSQL", Icons.Outlined.Database, "OPEN CONNECTIONS", onOpenDatabaseConnections)
+        ActionCard("DATABASE CONNECTIONS", "SQLite, Firebase, MongoDB and PostgreSQL", Icons.Outlined.Storage, "OPEN CONNECTIONS", onOpenDatabaseConnections)
         ActionCard("BACKUP & RESTORE", "Create encrypted backup or restore a previous copy", Icons.Outlined.Backup, "OPEN BACKUP", onOpenBackup)
         ActionCard("ADMIN SECURITY", "Login, roles, admin accounts and audit trail", Icons.Outlined.Security, "ADMIN CONTROLS", onOpenAdminSecurity)
 

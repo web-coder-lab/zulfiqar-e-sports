@@ -374,7 +374,6 @@ private fun ProfileValue(label: String, value: String) {
 }
 
 @Composable
-@Composable
 private fun playerFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = ZfqColors.Text,
     unfocusedTextColor = ZfqColors.Text,

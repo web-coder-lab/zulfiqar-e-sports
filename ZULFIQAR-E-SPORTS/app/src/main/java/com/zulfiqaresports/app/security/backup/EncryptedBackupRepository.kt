@@ -18,7 +18,7 @@ class EncryptedBackupRepository(
             val output = contentResolver.openOutputStream(destination, "w")
                 ?: error("Could not open backup destination")
             output.use { it.write(encoded); it.flush() }
-            return BackupSummary(
+            BackupSummary(
                 fileCount = snapshot.entries.size,
                 totalBytes = snapshot.entries.values.sumOf { it.size.toLong() },
                 schemaVersion = snapshot.schemaVersion,
@@ -35,7 +35,7 @@ class EncryptedBackupRepository(
             val encoded = readBounded(source)
             val decoded = EncryptedBackupCodec.decode(encoded, passphrase)
             restoreTarget.validate(decoded)
-            return decoded
+            decoded
         } finally {
             passphrase.fill('\u0000')
         }

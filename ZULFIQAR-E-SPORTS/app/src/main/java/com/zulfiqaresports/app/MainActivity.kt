@@ -83,11 +83,11 @@ private enum class Destination {
 class MainActivity : ComponentActivity() {
     private val playerRegistryViewModel: PlayerRegistryViewModel by lazy {
         ViewModelProvider(this, ViewModelProvider.AndroidViewModelFactory.getInstance(application))
-            [PlayerRegistryViewModel::class.java]
+            .get(PlayerRegistryViewModel::class.java)
     }
     private val recordWorkflowViewModel: RecordWorkflowViewModel by lazy {
         ViewModelProvider(this, ViewModelProvider.AndroidViewModelFactory.getInstance(application))
-            [RecordWorkflowViewModel::class.java]
+            .get(RecordWorkflowViewModel::class.java)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -43,7 +43,7 @@ fun AdminAuditScreen(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(event.action.replace('.', " · ").replace('_', ' '), style = MaterialTheme.typography.titleSmall)
+                                Text(event.action.replace(".", " · ").replace('_', ' '), style = MaterialTheme.typography.titleSmall)
                                 Text("${event.actorId} · ${event.actorRole.replace('_', ' ')}")
                                 Text(formatAuditMillis(event.createdAtEpochMillis), style = MaterialTheme.typography.bodySmall)
                                 event.targetType?.let { type ->
@@ -63,7 +63,7 @@ fun AdminAuditScreen(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(event.eventType.replace('.', " · ").replace('_', ' '), style = MaterialTheme.typography.titleSmall)
+                                Text(event.eventType.replace(".", " · ").replace('_', ' '), style = MaterialTheme.typography.titleSmall)
                                 Text("${event.actorUsername} · ${event.actorRole.replace('_', ' ')}")
                                 Text(formatAuditTime(event.createdAtEpochSeconds), style = MaterialTheme.typography.bodySmall)
                                 event.targetId?.let { Text("Reference: $it", style = MaterialTheme.typography.bodySmall) }

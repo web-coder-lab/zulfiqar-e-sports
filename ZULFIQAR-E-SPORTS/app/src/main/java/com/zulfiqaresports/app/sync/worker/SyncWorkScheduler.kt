@@ -29,7 +29,7 @@ object SyncWorkScheduler {
 
     fun cancel(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_NOW)
-        WorkManager.getInstance(context).cancelUniquePeriodicWork(UNIQUE_PERIODIC)
+        WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_PERIODIC)
     }
 
     fun syncNow(context: Context) {
