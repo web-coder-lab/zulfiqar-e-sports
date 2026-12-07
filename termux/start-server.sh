@@ -28,8 +28,9 @@ case "$ARCH" in
 esac
 WHEEL_URL="https://github.com/Eutalix/android-pydantic-core/releases/download/v2.50.0/${WHL}"
 echo "Downloading ${WHL}"
-curl -fL --retry 3 -o "/tmp/${WHL}" "$WHEEL_URL"
-python -m pip install "/tmp/${WHL}"
+curl -fL --retry 3 -o "$ROOT/${WHL}" "$WHEEL_URL"
+python -m pip install "$ROOT/${WHL}"
+rm -f "$ROOT/${WHL}"
 python -m pip install -r requirements-termux.txt
 
 mkdir -p data
