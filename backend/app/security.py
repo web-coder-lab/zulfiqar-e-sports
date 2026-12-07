@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import aiosqlite
+from contextlib import asynccontextmanager
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -39,17 +40,18 @@ class SecurityStore:
     def __init__(self, database_path: str):
         self.database_path = database_path
 
+    @asynccontextmanager
     async def _connect(self):
-        db = await aiosqlite.connect(self.database_path)
-        db.row_factory = aiosqlite.Row
-        await db.execute("PRAGMA foreign_keys=ON")
-        await db.execute("PRAGMA busy_timeout=5000")
-        return db
+        async with aiosqlite.connect(self.database_path) as db:
+            db.row_factory = aiosqlite.Row
+            await db.execute("PRAGMA foreign_keys=ON")
+            await db.execute("PRAGMA busy_timeout=5000")
+            yield db
 
     async def initialize(self):
         parent = os.path.dirname(os.path.abspath(self.database_path))
         os.makedirs(parent, exist_ok=True)
-        async with await self._connect() as db:
+        async with self._connect() as db:
             await db.executescript("""
                 PRAGMA journal_mode=WAL;
                 CREATE TABLE IF NOT EXISTS admins (
@@ -126,7 +128,7 @@ class SecurityStore:
             return False
 
     async def admin_count(self) -> int:
-        async with await self._connect() as db:
+        async with self._connect() as db:
             row = await (await db.execute("SELECT COUNT(*) AS n FROM admins")).fetchone()
             return int(row["n"])
 
@@ -147,7 +149,7 @@ class SecurityStore:
         normalized = self.normalize_username(username)
         salt, digest = self.hash_password(password)
         now = int(time.time())
-        async with await self._connect() as db:
+        async with self._connect() as db:
             async with db.execute("BEGIN IMMEDIATE"):
                 row = await (await db.execute("SELECT COUNT(*) AS n FROM admins")).fetchone()
                 if int(row["n"]) != 0:
@@ -165,7 +167,7 @@ class SecurityStore:
     async def login(self, username: str, password: str) -> tuple[AdminPrincipal, str, int]:
         normalized = self.normalize_username(username)
         now = int(time.time())
-        async with await self._connect() as db:
+        async with self._connect() as db:
             limit = await (await db.execute("SELECT failures,locked_until FROM login_limits WHERE username_key=?", (normalized,))).fetchone()
             if limit and int(limit["locked_until"]) > now:
                 raise PermissionError("Too many failed sign-in attempts. Try again later.")
@@ -199,7 +201,7 @@ class SecurityStore:
 
     async def validate_session(self, session_id: str, admin_id: str) -> AdminPrincipal | None:
         now = int(time.time())
-        async with await self._connect() as db:
+        async with self._connect() as db:
             row = await (await db.execute(
                 "SELECT a.admin_id,a.username,a.role,a.active,s.expires_at,s.revoked_at "
                 "FROM admin_sessions s JOIN admins a ON a.admin_id=s.admin_id WHERE s.session_id=? AND a.admin_id=?",
@@ -212,7 +214,7 @@ class SecurityStore:
     async def logout(self, principal: AdminPrincipal):
         if not principal.session_id:
             return
-        async with await self._connect() as db:
+        async with self._connect() as db:
             await db.execute("UPDATE admin_sessions SET revoked_at=? WHERE session_id=? AND revoked_at IS NULL",
                              (int(time.time()), principal.session_id))
             await self._append_audit(db, principal, "admin.logout", principal.admin_id,
@@ -220,7 +222,7 @@ class SecurityStore:
             await db.commit()
 
     async def list_admins(self) -> list[dict[str, Any]]:
-        async with await self._connect() as db:
+        async with self._connect() as db:
             rows = await (await db.execute(
                 "SELECT admin_id,username,role,active,created_at,updated_at FROM admins ORDER BY created_at"
             )).fetchall()
@@ -232,7 +234,7 @@ class SecurityStore:
         normalized = self.normalize_username(username)
         salt, digest = self.hash_password(password)
         now, admin_id = int(time.time()), str(uuid.uuid4())
-        async with await self._connect() as db:
+        async with self._connect() as db:
             try:
                 await db.execute(
                     "INSERT INTO admins(admin_id,username,password_salt,password_hash,role,active,created_at,updated_at) VALUES(?,?,?,?,?,1,?,?)",
@@ -247,7 +249,7 @@ class SecurityStore:
     async def update_admin(self, actor: AdminPrincipal, admin_id: str, role: str | None, active: bool | None):
         if role is not None and role not in ROLES - {"owner"}:
             raise ValueError("Owner role cannot be assigned or transferred through this endpoint")
-        async with await self._connect() as db:
+        async with self._connect() as db:
             row = await (await db.execute("SELECT role,active FROM admins WHERE admin_id=?", (admin_id,))).fetchone()
             if not row:
                 raise LookupError("Administrator not found")
@@ -264,7 +266,7 @@ class SecurityStore:
 
     async def reset_password(self, actor: AdminPrincipal, admin_id: str, password: str):
         salt, digest = self.hash_password(password)
-        async with await self._connect() as db:
+        async with self._connect() as db:
             row = await (await db.execute("SELECT role FROM admins WHERE admin_id=?", (admin_id,))).fetchone()
             if not row:
                 raise LookupError("Administrator not found")
@@ -279,13 +281,13 @@ class SecurityStore:
 
     async def append_audit(self, actor: AdminPrincipal, event_type: str,
                            target_id: str | None = None, details: dict[str, Any] | None = None):
-        async with await self._connect() as db:
+        async with self._connect() as db:
             await self._append_audit(db, actor, event_type, target_id, details)
             await db.commit()
 
     async def change_own_password(self, actor: AdminPrincipal, current_password: str, new_password: str):
         salt, digest = self.hash_password(new_password)
-        async with await self._connect() as db:
+        async with self._connect() as db:
             row = await (await db.execute(
                 "SELECT password_salt,password_hash FROM admins WHERE admin_id=? AND active=1",
                 (actor.admin_id,),
@@ -305,7 +307,7 @@ class SecurityStore:
             await db.commit()
 
     async def audit_events(self, limit: int = 100) -> list[dict[str, Any]]:
-        async with await self._connect() as db:
+        async with self._connect() as db:
             rows = await (await db.execute(
                 "SELECT event_id,actor_id,actor_username,actor_role,event_type,target_id,details_json,created_at "
                 "FROM audit_events ORDER BY created_at DESC LIMIT ?", (max(1, min(limit, 500)),)
