@@ -17,9 +17,19 @@ fi
 source .venv/bin/activate
 python -m pip install --upgrade pip
 
-# Termux Rust cannot build pydantic-core. Use a prebuilt Android wheel.
-python -m pip install --upgrade pydantic-core \
-  --extra-index-url https://eutalix.github.io/android-pydantic-core/
+# Termux Rust cannot build pydantic-core. Download the matching Android wheel.
+ARCH="$(uname -m)"
+case "$ARCH" in
+  aarch64) WHL="pydantic_core-2.50.0-cp314-cp314-android_24_arm64_v8a.whl" ;;
+  arm|armv7l|armv8l) WHL="pydantic_core-2.50.0-cp314-cp314-android_24_armeabi_v7a.whl" ;;
+  x86_64) WHL="pydantic_core-2.50.0-cp314-cp314-android_24_x86_64.whl" ;;
+  i686|i386) WHL="pydantic_core-2.50.0-cp314-cp314-android_24_x86.whl" ;;
+  *) echo "Unsupported CPU: $ARCH"; exit 1 ;;
+esac
+WHEEL_URL="https://github.com/Eutalix/android-pydantic-core/releases/download/v2.50.0/${WHL}"
+echo "Downloading ${WHL}"
+curl -fL --retry 3 -o "/tmp/${WHL}" "$WHEEL_URL"
+python -m pip install "/tmp/${WHL}"
 python -m pip install -r requirements-termux.txt
 
 mkdir -p data

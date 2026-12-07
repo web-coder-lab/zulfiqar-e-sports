@@ -1,5 +1,5 @@
-# Termux: no Rust compile. Cloud providers are optional and not installed here.
+# Termux: pydantic-core comes from a prebuilt Android wheel, not a source build.
 fastapi>=0.115,<1
 uvicorn>=0.30,<1
-pydantic>=2.8,<3
+pydantic==2.14.0
 aiosqlite>=0.20,<1
