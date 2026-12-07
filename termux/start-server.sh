@@ -10,6 +10,11 @@ if ! command -v python >/dev/null 2>&1; then
   exit 1
 fi
 
+# Termux/Android: pydantic-core and other Rust wheels are often missing.
+# maturin needs an API level or the build stops before compile.
+export ANDROID_API_LEVEL="${ANDROID_API_LEVEL:-24}"
+export CARGO_TERMUX_BUILD="${CARGO_TERMUX_BUILD:-1}"
+
 if [ ! -d .venv ]; then
   python -m venv .venv
 fi
