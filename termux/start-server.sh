@@ -10,18 +10,17 @@ if ! command -v python >/dev/null 2>&1; then
   exit 1
 fi
 
-# Termux/Android: pydantic-core and other Rust wheels are often missing.
-# maturin needs an API level or the build stops before compile.
-export ANDROID_API_LEVEL="${ANDROID_API_LEVEL:-24}"
-export CARGO_TERMUX_BUILD="${CARGO_TERMUX_BUILD:-1}"
-
 if [ ! -d .venv ]; then
   python -m venv .venv
 fi
 # shellcheck disable=SC1091
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+
+# Termux Rust cannot build pydantic-core. Use a prebuilt Android wheel.
+python -m pip install --upgrade pydantic-core \
+  --extra-index-url https://eutalix.github.io/android-pydantic-core/
+python -m pip install -r requirements-termux.txt
 
 mkdir -p data
 ENV_FILE="$ROOT/backend/.env"
@@ -72,4 +71,5 @@ export REQUIRE_HTTPS="${REQUIRE_HTTPS:-false}"
 
 echo "Starting ZULFIQAR server on http://127.0.0.1:${PORT}"
 echo "App Settings mein yahi URL save karo: http://127.0.0.1:${PORT}"
+echo "Firebase / MongoDB / PostgreSQL is Termux install mein nahi hain. Local SQLite chalega."
 exec python run.py
