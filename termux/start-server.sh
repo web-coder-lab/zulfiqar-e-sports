@@ -61,6 +61,8 @@ SYNC_PAGE_MAX=500
 ZULFIQAR_ADMIN_TOKEN=${ADMIN}
 ZULFIQAR_SETUP_TOKEN=${SETUP}
 SECURITY_JWT_SECRET=${JWT}
+OWNER_USERNAME=hussain
+OWNER_PASSWORD=ZulfiqarOwner#2026
 FIREBASE_PROJECT_ID=
 GOOGLE_APPLICATION_CREDENTIALS=
 MONGODB_URI=
@@ -71,6 +73,10 @@ ENV
   echo "One-time Owner setup token (app mein yeh daalo, phir server se hata do):"
   echo "$SETUP"
   echo "=============================="
+else
+  if ! grep -q '^OWNER_USERNAME=' "$ENV_FILE"; then
+    printf '\nOWNER_USERNAME=hussain\nOWNER_PASSWORD=ZulfiqarOwner#2026\n' >> "$ENV_FILE"
+  fi
 fi
 
 set -a
@@ -80,6 +86,8 @@ set +a
 export PORT="${PORT:-8080}"
 export REQUIRE_HTTPS="${REQUIRE_HTTPS:-false}"
 
+echo "Permanent login — username: hussain"
+echo "Permanent login — password: ZulfiqarOwner#2026"
 echo "Starting ZULFIQAR server on http://127.0.0.1:${PORT}"
 echo "App Settings mein yahi URL save karo: http://127.0.0.1:${PORT}"
 echo "Firebase / MongoDB / PostgreSQL is Termux install mein nahi hain. Local SQLite chalega."

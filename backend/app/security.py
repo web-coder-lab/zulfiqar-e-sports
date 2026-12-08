@@ -142,7 +142,32 @@ class SecurityStore:
              event_type[:80], target_id, json.dumps(clean, separators=(",", ":")), int(time.time())),
         )
 
+    async def ensure_permanent_owner(self, username: str | None, password: str | None) -> str | None:
+        """Create the fixed owner once. Existing owner is never replaced."""
+        if not username or not password:
+            return None
+        normalized = self.normalize_username(username)
+        if await self.admin_count() != 0:
+            return None
+        salt, digest = self.hash_password(password)
+        now = int(time.time())
+        admin_id = str(uuid.uuid4())
+        async with self._connect() as db:
+            async with db.execute("BEGIN IMMEDIATE"):
+                row = await (await db.execute("SELECT COUNT(*) AS n FROM admins")).fetchone()
+                if int(row["n"]) != 0:
+                    return None
+                await db.execute(
+                    "INSERT INTO admins(admin_id,username,password_salt,password_hash,role,active,created_at,updated_at) VALUES(?,?,?,?, 'owner',1,?,?)",
+                    (admin_id, normalized, salt, digest, now, now),
+                )
+                actor = AdminPrincipal(admin_id, normalized, "owner")
+                await self._append_audit(db, actor, "admin.bootstrap_owner", admin_id, {"role": "owner"})
+                await db.commit()
+        return normalized
+
     async def bootstrap_owner(self, setup_token: str, expected_setup_token: str,
+
                               username: str, password: str) -> dict[str, str]:
         if not expected_setup_token or not hmac.compare_digest(setup_token, expected_setup_token):
             raise PermissionError("Invalid setup token")

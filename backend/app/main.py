@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import asyncio
+import os
 import time
 from typing import Any
 
@@ -47,6 +48,40 @@ async def retry_provider(app: FastAPI, provider_name: str, limit: int = 200) -> 
     return succeeded, failed
 
 
+
+async def drain_provider(app: FastAPI, provider_name: str, batch: int = 200, max_batches: int = 100) -> tuple[int, int]:
+    """Send every pending local change to one cloud provider. Local data is never deleted."""
+    succeeded = 0
+    failed = 0
+    for _ in range(max_batches):
+        ok, bad = await retry_provider(app, provider_name, batch)
+        succeeded += ok
+        failed += bad
+        if ok + bad == 0:
+            break
+        if ok == 0:
+            break
+    return succeeded, failed
+
+
+async def catchup_loop(app: FastAPI) -> None:
+    """If Firebase/MongoDB/PostgreSQL is connected, keep copying local history until it is caught up."""
+    while True:
+        try:
+            await asyncio.sleep(20)
+            for name, provider in app.state.providers.providers.items():
+                if not provider.configured:
+                    continue
+                if not await app.state.ledger.provider_enabled(name):
+                    continue
+                await app.state.ledger.enqueue_provider_history(name)
+                await drain_provider(app, name, batch=100, max_batches=5)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            continue
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.settings = Settings()
@@ -57,7 +92,14 @@ async def lifespan(app: FastAPI):
         raise RuntimeError("Set SECURITY_JWT_SECRET to a random value of at least 32 bytes")
     await app.state.ledger.initialize()
     await app.state.security_store.initialize()
+    seeded = await app.state.security_store.ensure_permanent_owner(
+        os.environ.get("OWNER_USERNAME"), os.environ.get("OWNER_PASSWORD")
+    )
+    if seeded:
+        print(f"Permanent owner ready: {seeded}")
+    catchup = asyncio.create_task(catchup_loop(app))
     yield
+    catchup.cancel()
     await app.state.providers.close()
 
 
@@ -138,7 +180,7 @@ async def enable_provider(provider_name: str, request: Request, actor: AdminPrin
         raise HTTPException(status_code=502, detail=message) from exc
     await request.app.state.ledger.set_provider_enabled(provider_name, True)
     await request.app.state.ledger.enqueue_provider_history(provider_name)
-    succeeded, failed = await retry_provider(request.app, provider_name, 100)
+    succeeded, failed = await drain_provider(request.app, provider_name)
     await request.app.state.security_store.append_audit(
         actor, "provider.enabled", details={"provider": provider_name, "retrySuccess": succeeded, "retryFailed": failed}
     )
